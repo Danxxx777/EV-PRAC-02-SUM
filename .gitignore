@@ -1,0 +1,23 @@
+# Archivos auxiliares de LaTeX y Tectonic
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex(busy)
+*.xdv
+*.dvi
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.fmt
+
+# Archivos locales del sistema
+.DS_Store
+Thumbs.db
+desktop.ini

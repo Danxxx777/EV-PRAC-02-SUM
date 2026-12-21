@@ -82,14 +82,20 @@
 \renewcommand{\arraystretch}{1.5}
 \begin{tabularx}{\linewidth}{@{}L{3.6cm}Y@{}}
 	\toprule
-	\textbf{Estudiante:} & \guia{Loor Mendoza Byron Daniel} \\
-	\textbf{Cédula:} & \guia{0959540774} \\
+	\textbf{Estudiante:} & Loor Mendoza Byron Daniel \\
+	\textbf{Cédula:} & 0959540774 \\
 	\textbf{Paralelo:} & A \\
-	\textbf{Fecha:} & \guia{21/12/2026} \\
+	\textbf{Fecha:} & 21/12/2026 \\
 	\textbf{Docente:} & Gleiston Cicerón Guerrero Ulloa \\
 	\bottomrule
 \end{tabularx}
 \renewcommand{\arraystretch}{1}
+
+\begin{center}
+	\textbf{Repositorio de GitHub}\\ [4pt]
+	\small
+	\url{https://github.com/Danxxx777/EV-PRAC-02-SUM.git}
+\end{center}
 
 \begin{instruccionBox}
 	\begin{itemize}[leftmargin=*,itemsep=2pt]
@@ -129,12 +135,12 @@
 		\toprule
 		\textbf{Criterio del caso} & \textbf{Monolito modular} & \textbf{SOA (servicios)} & \textbf{Microservicios síncronos} & \textbf{Microservicios con cola de mensajes} \\
 		\midrule
-		Portal saturado que bloquea el envío de lecturas & No cambia, comparte recursos. & Resuelve si aísla ambos servicios. & Resuelve si separa recursos y datos. & Resuelve al encolar lecturas sin bloquear el registro. \\
-		Pasarela de pagos que tarda hasta 25 s & No cambia, este mantiene la espera.& Resuelve si independiza los cobros. & No cambia si espera la respuesta. & Resuelve el bloqueo al procesar en segundo plano.\\
-		Pérdida de señal de 15 a 60 min & No cambia, requiere conexión. & No cambia, depende del servidor. & No cambia, requiere conexión inmediata. & Resuelve con una cola local persistente. \\
+		Portal saturado que bloquea el envío de lecturas & No cambia, el portal y las lecturas comparten CPU y memoria. & Resuelve si independiza el portal del registro de lecturas. & Resuelve si separa recursos y datos. & Resuelve al encolar lecturas sin bloquear el registro. \\
+		Pasarela de pagos que tarda hasta 25 s & No cambia, mantiene la espera de hasta 25 segundos.& Resuelve si independiza los cobros. & No cambia si espera la respuesta. & Resuelve el bloqueo al procesar en segundo plano.\\
+		Pérdida de señal de 15 a 60 min & No cambia, depende de la conexión durante cortes de hasta 60 minutos. & No cambia, depende del servidor. & No cambia, requiere conexión inmediata. & Resuelve con una cola local persistente. \\
 		Actualizar sin detener el sistema & No cambia con una sola instancia. & Resuelve con servicios replicados. & Resuelve con actualizaciones graduales. & Resuelve con réplicas y mensajes pendientes. \\
-		Equipo de 3 desarrolladores & Resuelve por su mantenimientos sencillo. & Empeora por gestionar varios servicios. & Empeora por múltiples dependencias & Empeora por administrar colas y reintentos. \\
-		Costo de operación con 3 servidores & No cambia, requiere poca infraestructura. & Empeora al mantener varios servicios. & Empeora por las réplicas y recursos. & Empeora por el bróker y almacenamiento. \\
+		Equipo de 3 desarrolladores & Resuelve al simplificar el mantenimiento para 3 desarrolladores. & Empeora por gestionar varios servicios. & Empeora por la gestión de múltiples dependencias & Empeora por administrar colas y reintentos. \\
+		Costo de operación con 3 servidores & No cambia, requiere poca infraestructura. & Empeora al mantener varios servicios. & Empeora si las réplicas saturan los 3 servidores disponibles. & Empeora por el bróker y almacenamiento. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -142,13 +148,16 @@
 \end{respuesta}
 
 \begin{respuesta}[a.2 -- Decisión y opciones descartadas]
-	\textbf{Opción elegida (o combinación):} Combinaría un monolito con servicios independientes y colas con mensajes. Las tabletas almacenarían las lecturas localmente durante los cortes de hasta 60 minutos.
+	\textbf{Opción elegida (o combinación):} Combinaría un monolito modular para lecturas, planillas y deudas con servicios independientes para el portal, pagos y SMS. 
+	Utilizaría RabbitMQ para desacoplar procesos y almacenamiento local en las tabletas durante los cortes de hasta 60 minutos.
 	\vspace{0.8cm}
 
-	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} Descarto el monolito puro por la saturación del portal, SOA por su complejidad para 3 desarrolladores y los microservicios exclusivamente síncronos por la espera de hasta 25 segundos de la pasarela.
+	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} Descarto el monolito puro porque la saturación del portal afecta al registro de lecturas. SOA completa aumenta 
+	la complejidad para 3 desarrolladores y los microservicios exclusivamente síncronos mantienen la dependencia de la pasarela, que tarda hasta 25 segundos.
 	\vspace{1.6cm}
 
-	\textbf{Qué pierdo al elegir esta opción:} Aumenta la complejidad del mantenimiento, la gestión de mensajes y el control de duplicados. Además, algunos datos pondrían actualizarce con retraso.
+	\textbf{Qué pierdo al elegir esta opción:} Aumenta la complejidad operativa para los 3 desarrolladores, quienes deberán administrar RabbitMQ, controlar duplicados y gestionar reintentos. 
+	Además, la información del portal puede actualizarse con retraso.
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -168,10 +177,10 @@
 		\toprule
 		\textbf{Función del caso} & \textbf{¿Separada o junta?} & \textbf{Con qué componente queda y por qué} \\
 		\midrule
-		Registro de lecturas & Junta & En el núcleo Java, recibe las lecturas alamcenadas en las tabletas al recuperar la conexión. \\
-		Cálculo de planillas & Junta & En el núcleo Java, utliza las lecturas de PostgreSQL sin depender de las pasarelas de pago. \\
+		Registro de lecturas & Junta & En el núcleo Java, recibe las lecturas almacenadas en las tabletas al recuperar la conexión. \\
+		Cálculo de planillas & Junta & En el núcleo Java, utiliza las lecturas de PostgreSQL sin depender de las pasarelas de pago. \\
 		Cobro en línea & Separada & Servicio de pagos independiente para evitar bloqueos durante los 25 segundos de espera. \\
-		Notificaciones por SMS & Separada & Servicio de SMS que consume mensajes de RabbitMQ sin bloquer los pagos. \\
+		Notificaciones por SMS & Separada & Servicio de SMS que consume mensajes de RabbitMQ sin bloquear los pagos. \\
 		Portal ciudadano & Separada & Portal con copia de lectura propia para evitar saturar el núcleo durante los días de vencimiento. \\
 		\bottomrule
 	\end{tabularx}
@@ -188,10 +197,10 @@
 		\toprule
 		\textbf{Interacción} & \textbf{Síncrona o asíncrona} & \textbf{Tecnología} & \textbf{Si el receptor está caído} & \textbf{Justificación con datos del caso} \\
 		\midrule
-		1. Un lecturista envía una lectura desde su tableta & Síncrona al reconectar & REST & Guarda la lectura localemente y reintenta. & Permite trabajar durante los cortes de señal de 15 a 60 minutos. \\
-		2. El portal solicita el cobro a la pasarela de pagos & Asíncrona y Síncrona & RabbitMQ y REST & El cobro queda pendiente de confirmación & El portal evita esperar los 25 segundos de la pasarela. \\
+		1. Un lecturista envía una lectura desde su tableta & Registro local y envío síncrono al reconectar. & REST & Guarda la lectura localmente y reintenta. & Permite trabajar durante los cortes de señal de 15 a 60 minutos. \\
+		2. El portal solicita el cobro a la pasarela de pagos & Asíncrona con RabbitMQ y síncrona con la pasarela. & RabbitMQ y REST. & El cobro queda pendiente y se verifica su estado antes de reintentar para evitar duplicados. & El portal evita esperar los 25 segundos de la pasarela. \\
 		3. Un ciudadano consulta su deuda & Síncrona  & REST por HTTPS & Se informa que la consulta no está disponible. & El ciudadano necesita una respuesta inmediata, especialmente del 1 al 5 de cada mes. \\
-		4. Al confirmarse un pago, se envía el SMS y se actualiza la deuda & Asíncrona & RabbitMQ & Los mensajes permanecen en las colas hasta procesarse & Una falla del proveedor de SMS no bloquea la actualización de la deuda. \\
+		4. Al confirmarse un pago, se envía el SMS y se actualiza la deuda & Asíncrona & RabbitMQ & Los mensajes permanecen en las colas hasta procesarse. & Una falla del proveedor de SMS no bloquea la actualización de la deuda. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -199,10 +208,10 @@
 \end{respuesta}
 
 \begin{respuesta}[c.2 -- ¿Cola de mensajes o registro de eventos?]
-	\textbf{Para las interacciones asíncronas elijo:} Cola de mnesajes mediante RabbitMQ\\
-	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} Elijo RabbitMQ porque permite procesar los cobros y las notificaciones sin bloquear 
-	el portal. Cada servicio consume su propia cola y los mensajes persistentes quedan pendientes ante fallos. Además, no se requiere reproducir eventos históricos, por lo que resulta suficiente y reduce la complejidad 
-	operativa para los 3 desarrolladores. 
+	\textbf{Para las interacciones asíncronas elijo:} Colas de mensajes mediante RabbitMQ\\
+	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} RabbitMQ permite procesar cobros y notificaciones sin bloquear el portal. 
+	Cada servicio consume su propia cola y se controla el orden de actualización por planilla mediante versiones. No se requiere reproducir eventos históricos, por lo que Kafka añadiría complejidad operativa 
+	innecesaria para los 3 desarrolladores y los 3 servidores disponibles. 
 	\vspace{1.2cm}
 \end{respuesta}
 
@@ -225,14 +234,16 @@
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
-	\guia{Agregue las filas que necesite.}
+	Cada servidor utiliza Docker Compose con su propia red local. El núcleo y el portal se conectan a RabbitMQ mediante la IP privada de S3 usando AMQP sobre TLS.
 \end{respuesta}
 
 \begin{respuesta}[d.2 -- Justificación]
-	\textbf{Cómo evito que el portal afecte al envío de lecturas:} \guia{...}
+	\textbf{Cómo evito que el portal afecte al envío de lecturas:} El portal funciona en S2 con su propia base de datos de lectura. Así, las consultas masivas del 1 al 5 de cada mes no 
+	saturan los recursos de S1, donde se registran las lecturas.
 	\vspace{0.8cm}
 
-	\textbf{Cómo actualizo un servicio sin perder datos:} \guia{...}
+	\textbf{Cómo actualizo un servicio sin perder datos:} Actualizo únicamente el contenedor necesario mediante Docker Compose, realizando un respaldo previo y conservando los volúmenes persistentes de PostgreSQL
+	y RabbitMQ, para mantener los datos y mensajes pendientes.
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -240,14 +251,16 @@
 \inciso{e}{1,25/10, Unidad I} Cuando un lecturista pierde la señal durante 60 minutos, el sistema queda dividido en dos partes que no se comunican. Decide qué debe priorizar el sistema en ese momento: \textbf{seguir registrando lecturas}, aunque la sede central vea datos desactualizados (disponibilidad), o \textbf{rechazar registros} hasta que vuelva la conexión (consistencia). Justifica tu decisión con el modelo CAP. Explica cómo se pondrían de acuerdo los datos cuando vuelva la conexión, por ejemplo qué pasa si la lectura del mismo medidor se registró dos veces.
 
 \begin{respuesta}[e -- Decisión según el modelo CAP]
-	\textbf{Mi sistema prioriza:} \guia{disponibilidad (AP) / consistencia (CP).}\\
-	\textbf{Justificación con el modelo CAP y los datos del caso:} \guia{...}
+	\textbf{Mi sistema prioriza:} Disponibilidad (AP) \\
+	\textbf{Justificación con el modelo CAP y los datos del caso:} Ante una partición de red de hasta 60 minutos, priorizo la disponibilidad para que los 12 lecturistas continúen registrando lecturas localmente,
+	aceptando que la sede central tenga los datos temporalmente desactualizados.
 	\vspace{1.0cm}
 
-	\textbf{Cómo se reconcilian los datos al volver la conexión:} \guia{...}
+	\textbf{Cómo se reconcilian los datos al volver la conexión:} Las tabletas envían las lecturas pendientes mediante REST al núcleo Java, que las valida y almacena en PostgreSQL. Una vez confirmadas, se marcan como sincronizadas.
 	\vspace{1.0cm}
 
-	\textbf{Cómo evito que una lectura quede registrada dos veces:} \guia{...}
+	\textbf{Cómo evito que una lectura quede registrada dos veces:} Utilizo una clave única compuesta por el identificador del medidor y el periodo de facturación. Si se recibe una lectura repetida, se descarta el duplicado y, 
+	si los valores difieren, se envía a revisión.
 	\vspace{0.8cm}
 \end{respuesta}
 

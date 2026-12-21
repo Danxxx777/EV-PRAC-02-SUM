@@ -129,12 +129,12 @@
 		\toprule
 		\textbf{Criterio del caso} & \textbf{Monolito modular} & \textbf{SOA (servicios)} & \textbf{Microservicios síncronos} & \textbf{Microservicios con cola de mensajes} \\
 		\midrule
-		Portal saturado que bloquea el envío de lecturas & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Pasarela de pagos que tarda hasta 25 s & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Pérdida de señal de 15 a 60 min & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Actualizar sin detener el sistema & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Equipo de 3 desarrolladores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Costo de operación con 3 servidores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		Portal saturado que bloquea el envío de lecturas & No cambia, comparte recursos. & Resuelve si aísla ambos servicios. & Resuelve si separa recursos y datos. & Resuelve al encolar lecturas sin bloquear el registro. \\
+		Pasarela de pagos que tarda hasta 25 s & No cambia, este mantiene la espera.& Resuelve si independiza los cobros. & No cambia si espera la respuesta. & Resuelve el bloqueo al procesar en segundo plano.\\
+		Pérdida de señal de 15 a 60 min & No cambia, requiere conexión. & No cambia, depende del servidor. & No cambia, requiere conexión inmediata. & Resuelve con una cola local persistente. \\
+		Actualizar sin detener el sistema & No cambia con una sola instancia. & Resuelve con servicios replicados. & Resuelve con actualizaciones graduales. & Resuelve con réplicas y mensajes pendientes. \\
+		Equipo de 3 desarrolladores & Resuelve por su mantenimientos sencillo. & Empeora por gestionar varios servicios. & Empeora por múltiples dependencias & Empeora por administrar colas y reintentos. \\
+		Costo de operación con 3 servidores & No cambia, requiere poca infraestructura. & Empeora al mantener varios servicios. & Empeora por las réplicas y recursos. & Empeora por el bróker y almacenamiento. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -142,13 +142,13 @@
 \end{respuesta}
 
 \begin{respuesta}[a.2 -- Decisión y opciones descartadas]
-	\textbf{Opción elegida (o combinación):} \guia{...}
+	\textbf{Opción elegida (o combinación):} Combinaría un monolito con servicios independientes y colas con mensajes. Las tabletas almacenarían las lecturas localmente durante los cortes de hasta 60 minutos.
 	\vspace{0.8cm}
 
-	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} \guia{...}
+	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} Descarto el monolito puro por la saturación del portal, SOA por su complejidad para 3 desarrolladores y los microservicios exclusivamente síncronos por la espera de hasta 25 segundos de la pasarela.
 	\vspace{1.6cm}
 
-	\textbf{Qué pierdo al elegir esta opción:} \guia{...}
+	\textbf{Qué pierdo al elegir esta opción:} Aumenta la complejidad del mantenimiento, la gestión de mensajes y el control de duplicados. Además, algunos datos pondrían actualizarce con retraso.
 	\vspace{0.8cm}
 \end{respuesta}
 

@@ -112,7 +112,10 @@
 \section*{\color{uteqBlue}Pregunta 1 \normalsize\color{uteqMid}(decisión de arquitectura distribuida, 10/10)}
 
 \begin{casoBox}[Caso: AguaClara]
-	AguaClara, una empresa municipal de agua potable de la zona de Quevedo, usa un sistema monolítico en Java con una sola base de datos PostgreSQL, instalado en un único servidor. El sistema cubre cinco funciones: (1) registro de lecturas de medidores que hacen 12 lecturistas con tabletas en sectores rurales; (2) cálculo de planillas mensuales; (3) cobro en línea mediante una pasarela de pagos externa, que tarda hasta 25 segundos en confirmar cada transacción; (4) envío de notificaciones por SMS mediante un proveedor externo; y (5) un portal donde los ciudadanos consultan su deuda y pagan su planilla.
+	AguaClara, una empresa municipal de agua potable de la zona de Quevedo, usa un sistema monolítico en Java con una sola base de datos PostgreSQL, instalado en un único servidor. 
+	El sistema cubre cinco funciones: (1) registro de lecturas de medidores que hacen 12 lecturistas con tabletas en sectores rurales; (2) cálculo de planillas mensuales; (3) cobro en línea mediante 
+	una pasarela de pagos externa, que tarda hasta 25 segundos en confirmar cada transacción; (4) envío de notificaciones por SMS mediante un proveedor externo; y (5) un portal donde los ciudadanos 
+	consultan su deuda y pagan su planilla.
 
 	\textbf{Situación actual:}
 	\begin{itemize}[leftmargin=*,itemsep=1pt]
@@ -126,11 +129,14 @@
 \end{casoBox}
 
 % ---------------- Inciso a ----------------
-\inciso{a}{3,0/10} Compara cuatro opciones de arquitectura distribuida con los datos de AguaClara: monolito modular, arquitectura orientada a servicios (SOA), microservicios con comunicación síncrona (REST o gRPC) y microservicios con cola de mensajes (arquitectura orientada a eventos). En cada celda indica si la opción resuelve, empeora o no cambia el problema de esa fila, y por qué en pocas palabras. Luego elige una opción, o una combinación, y explica por qué descartas las demás con al menos dos datos del caso.
+\inciso{a}{3,0/10} Compara cuatro opciones de arquitectura distribuida con los datos de AguaClara: monolito modular, arquitectura orientada a servicios (SOA), microservicios con comunicación síncrona (REST o gRPC) y 
+microservicios con cola de mensajes (arquitectura orientada a eventos). En cada celda indica si la opción resuelve, empeora o no cambia el problema de esa fila, y por qué en pocas palabras. Luego elige una opción, o
+ una combinación, y explica por qué descartas las demás con al menos dos datos del caso.
 
 \begin{respuesta}[a.1 -- Tabla comparativa]
 	{\small
-	\renewcommand{\arraystretch}{1.7}
+	\setlength{\tabcolsep}{3pt}
+	\renewcommand{\arraystretch}{1.25}
 	\begin{tabularx}{\linewidth}{@{}L{3.3cm}YYYY@{}}
 		\toprule
 		\textbf{Criterio del caso} & \textbf{Monolito modular} & \textbf{SOA (servicios)} & \textbf{Microservicios síncronos} & \textbf{Microservicios con cola de mensajes} \\
@@ -147,6 +153,7 @@
 	}
 \end{respuesta}
 
+\clearpage
 \begin{respuesta}[a.2 -- Decisión y opciones descartadas]
 	\textbf{Opción elegida (o combinación):} Combinaría un monolito modular para lecturas, planillas y deudas con servicios independientes para el portal, pagos y SMS. 
 	Utilizaría RabbitMQ para desacoplar procesos y almacenamiento local en las tabletas durante los cortes de hasta 60 minutos.
@@ -154,10 +161,10 @@
 
 	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} Descarto el monolito puro porque la saturación del portal afecta al registro de lecturas. SOA completa aumenta 
 	la complejidad para 3 desarrolladores y los microservicios exclusivamente síncronos mantienen la dependencia de la pasarela, que tarda hasta 25 segundos.
-	\vspace{1.6cm}
+	\par\medskip
 
 	\textbf{Qué pierdo al elegir esta opción:} Aumenta la complejidad operativa para los 3 desarrolladores, quienes deberán administrar RabbitMQ, controlar duplicados y gestionar reintentos. 
-	Además, la información del portal puede actualizarse con retraso.
+	Además, la información del portal puede actualizarse con retraso. Si RabbitMQ falla, los eventos pendientes se conservan en PostgreSQL y se reenvían cuando el servicio se recupera.
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -167,12 +174,14 @@
 \begin{respuesta}[b.1 -- Diagrama de componentes y comunicación]
 
 	\begin{center}
-		\includegraphics[width=\linewidth]{diagrama.pdf}
+		\includegraphics[width=\linewidth,trim= 60bp 18bp 26bp 98bp, clip]{diagrama.pdf}
 	\end{center}
 \end{respuesta}
 
 \begin{respuesta}[b.2 -- Funciones separadas y funciones que quedan juntas]
-	\renewcommand{\arraystretch}{1.6}
+	\small
+	\setlength{\tabcolsep}{4pt}
+	\renewcommand{\arraystretch}{1.4}
 	\begin{tabularx}{\linewidth}{@{}L{4.2cm}L{2.6cm}Y@{}}
 		\toprule
 		\textbf{Función del caso} & \textbf{¿Separada o junta?} & \textbf{Con qué componente queda y por qué} \\
@@ -212,14 +221,15 @@
 	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} RabbitMQ permite procesar cobros y notificaciones sin bloquear el portal. 
 	Cada servicio consume su propia cola y se controla el orden de actualización por planilla mediante versiones. No se requiere reproducir eventos históricos, por lo que Kafka añadiría complejidad operativa 
 	innecesaria para los 3 desarrolladores y los 3 servidores disponibles. 
-	\vspace{1.2cm}
 \end{respuesta}
 
 % ---------------- Inciso d ----------------
 \inciso{d}{1,75/10} Propón cómo empaquetar y levantar el sistema con \textbf{Docker y Docker Compose} en los 3 servidores disponibles. Indica qué contenedores tendrías (incluido el bróker de mensajes, si lo usas), cuáles comparten red y cuáles tienen volumen persistente, y en qué servidor iría cada grupo de contenedores. Justifica la distribución con dos problemas del caso: que el portal no afecte al envío de lecturas, y que al actualizar un servicio no se pierdan datos.
 
 \begin{respuesta}[d.1 -- Contenedores y su ubicación]
-	\renewcommand{\arraystretch}{1.6}
+	\small
+	\setlength{\tabcolsep}{4pt}
+	\renewcommand{\arraystretch}{1.4}
 	\begin{tabularx}{\linewidth}{@{}L{3.4cm}L{1.9cm}L{2.2cm}L{2.0cm}Y@{}}
 		\toprule
 		\textbf{Contenedor (servicio)} & \textbf{Servidor} & \textbf{Red(es)} & \textbf{Volumen} & \textbf{Por qué ahí} \\
@@ -237,13 +247,14 @@
 	Cada servidor utiliza Docker Compose con su propia red local. El núcleo y el portal se conectan a RabbitMQ mediante la IP privada de S3 usando AMQP sobre TLS.
 \end{respuesta}
 
+\clearpage
 \begin{respuesta}[d.2 -- Justificación]
 	\textbf{Cómo evito que el portal afecte al envío de lecturas:} El portal funciona en S2 con su propia base de datos de lectura. Así, las consultas masivas del 1 al 5 de cada mes no 
 	saturan los recursos de S1, donde se registran las lecturas.
 	\vspace{0.8cm}
 
 	\textbf{Cómo actualizo un servicio sin perder datos:} Actualizo únicamente el contenedor necesario mediante Docker Compose, realizando un respaldo previo y conservando los volúmenes persistentes de PostgreSQL
-	y RabbitMQ, para mantener los datos y mensajes pendientes.
+	y RabbitMQ, para mantener los datos y mensajes pendientes. Después verifico el funcionamiento del servicio y, si falla la actualización, restauro la versión anterior del contenedor, manteniendo la compatibilidad con la base de datos.
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -260,7 +271,7 @@
 	\vspace{1.0cm}
 
 	\textbf{Cómo evito que una lectura quede registrada dos veces:} Utilizo una clave única compuesta por el identificador del medidor y el periodo de facturación. Si se recibe una lectura repetida, se descarta el duplicado y, 
-	si los valores difieren, se envía a revisión.
+	si los valores difieren, ambos registros se conservan para revisión del supervisor. La facturación de ese medidor queda pendiente hasta confirmar la lectura correcta, evitando cobros incorrectos.
 	\vspace{0.8cm}
 \end{respuesta}
 

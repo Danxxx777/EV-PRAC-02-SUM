@@ -156,20 +156,9 @@
 \inciso{b}{1,5/10} Dibuja los componentes de la opción que elegiste y cómo se comunican. Distingue con líneas distintas la comunicación síncrona de la asíncrona, e indica qué funciones del caso separas y cuáles dejas juntas.
 
 \begin{respuesta}[b.1 -- Diagrama de componentes y comunicación]
-	\guia{Reemplace el esqueleto por su diagrama. Use líneas continuas para comunicación sincrónica y discontinuas para asíncrona.}
 
 	\begin{center}
-		\begin{tikzpicture}[
-			comp/.style={draw=uteqBlue, fill=uteqBlue!6, rounded corners=2pt, minimum width=3cm, minimum height=0.9cm, align=center, font=\small},
-			sinc/.style={-{Stealth}, thick, uteqBlue},
-			asinc/.style={-{Stealth}, thick, dashed, uteqTeal}
-			]
-			\node[comp] (c1) {Componente 1};
-			\node[comp, right=1.6cm of c1] (c2) {Componente 2};
-			\node[comp, below=1.2cm of c1] (c3) {Componente 3};
-			\draw[sinc] (c1) -- node[above, font=\scriptsize]{protocolo} (c2);
-			\draw[asinc] (c1) -- node[left, font=\scriptsize]{evento} (c3);
-		\end{tikzpicture}
+		\includegraphics[width=\linewidth]{diagrama.pdf}
 	\end{center}
 \end{respuesta}
 
@@ -179,11 +168,11 @@
 		\toprule
 		\textbf{Función del caso} & \textbf{¿Separada o junta?} & \textbf{Con qué componente queda y por qué} \\
 		\midrule
-		Registro de lecturas & \guia{...} & \guia{...} \\
-		Cálculo de planillas & \guia{...} & \guia{...} \\
-		Cobro en línea & \guia{...} & \guia{...} \\
-		Notificaciones por SMS & \guia{...} & \guia{...} \\
-		Portal ciudadano & \guia{...} & \guia{...} \\
+		Registro de lecturas & Junta & En el núcleo Java, recibe las lecturas alamcenadas en las tabletas al recuperar la conexión. \\
+		Cálculo de planillas & Junta & En el núcleo Java, utliza las lecturas de PostgreSQL sin depender de las pasarelas de pago. \\
+		Cobro en línea & Separada & Servicio de pagos independiente para evitar bloqueos durante los 25 segundos de espera. \\
+		Notificaciones por SMS & Separada & Servicio de SMS que consume mensajes de RabbitMQ sin bloquer los pagos. \\
+		Portal ciudadano & Separada & Portal con copia de lectura propia para evitar saturar el núcleo durante los días de vencimiento. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -199,10 +188,10 @@
 		\toprule
 		\textbf{Interacción} & \textbf{Síncrona o asíncrona} & \textbf{Tecnología} & \textbf{Si el receptor está caído} & \textbf{Justificación con datos del caso} \\
 		\midrule
-		1. Un lecturista envía una lectura desde su tableta & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		2. El portal solicita el cobro a la pasarela de pagos & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		3. Un ciudadano consulta su deuda & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		4. Al confirmarse un pago, se envía el SMS y se actualiza la deuda & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		1. Un lecturista envía una lectura desde su tableta & Síncrona al reconectar & REST & Guarda la lectura localemente y reintenta. & Permite trabajar durante los cortes de señal de 15 a 60 minutos. \\
+		2. El portal solicita el cobro a la pasarela de pagos & Asíncrona y Síncrona & RabbitMQ y REST & El cobro queda pendiente de confirmación & El portal evita esperar los 25 segundos de la pasarela. \\
+		3. Un ciudadano consulta su deuda & Síncrona  & REST por HTTPS & Se informa que la consulta no está disponible. & El ciudadano necesita una respuesta inmediata, especialmente del 1 al 5 de cada mes. \\
+		4. Al confirmarse un pago, se envía el SMS y se actualiza la deuda & Asíncrona & RabbitMQ & Los mensajes permanecen en las colas hasta procesarse & Una falla del proveedor de SMS no bloquea la actualización de la deuda. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -210,8 +199,10 @@
 \end{respuesta}
 
 \begin{respuesta}[c.2 -- ¿Cola de mensajes o registro de eventos?]
-	\textbf{Para las interacciones asíncronas elijo:} \guia{cola de mensajes / registro de eventos / ambos.}\\
-	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} \guia{...}
+	\textbf{Para las interacciones asíncronas elijo:} Cola de mnesajes mediante RabbitMQ\\
+	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} Elijo RabbitMQ porque permite procesar los cobros y las notificaciones sin bloquear 
+	el portal. Cada servicio consume su propia cola y los mensajes persistentes quedan pendientes ante fallos. Además, no se requiere reproducir eventos históricos, por lo que resulta suficiente y reduce la complejidad 
+	operativa para los 3 desarrolladores. 
 	\vspace{1.2cm}
 \end{respuesta}
 
@@ -224,10 +215,13 @@
 		\toprule
 		\textbf{Contenedor (servicio)} & \textbf{Servidor} & \textbf{Red(es)} & \textbf{Volumen} & \textbf{Por qué ahí} \\
 		\midrule
-		\guia{...} & \guia{S1/S2/S3} & \guia{...} & \guia{sí/no} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		Núcleo modular Java & S1 & núcleo & No & Procesa las lecturas, planillas y deudas sin competir con el portal. \\
+		PostgreSQL central & S1 & núcleo & Sí & Conserva las 18000 lecturas diarias y los registros de facturación. \\
+		Portal web & S2 & portal & No & Aísla las consultas masivas de los ciudadanos del servidor principal. \\
+		PostgreSQL del portal & S2 & portal & Sí & Mantiene una copia de lectura para consultar las deudas. \\
+		RabbitMQ & S3 & mensajes & Sí & Conserva las colas y mensajes pendientes durante los reinicios. \\
+		Servicio de pagos & S3 & mensajes & No & Gestiona los cobros sin bloquear el núcleo durante los 25 segundos de espera. \\
+		Servicio de SMS & S3 & mensajes & No & Procesa las notificaciones independientemente del servicio de pagos. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
